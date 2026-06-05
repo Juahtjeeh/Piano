@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Piano noten flashcards</title>
+<style>
+  :root {
+    --bg: #fafaf7;
+    --surface: #ffffff;
+    --surface-2: #f1efe8;
+    --text: #1a1a18;
+    --text-secondary: #5f5e5a;
+    --text-tertiary: #888780;
+    --border: rgba(0, 0, 0, 0.15);
+    --border-strong: rgba(0, 0, 0, 0.3);
+    --success: #0f6e56;
+    --success-bg: #9FE1CB;
+    --danger: #a32d2d;
+    --danger-bg: #F7C1C1;
+    --white-key: #ffffff;
+    --white-key-border: #888;
+    --black-key: #222;
+    --staff-color: #1a1a18;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1a18;
+      --surface: #26261f;
+      --surface-2: #2c2c2a;
+      --text: #f1efe8;
+      --text-secondary: #b4b2a9;
+      --text-tertiary: #888780;
+      --border: rgba(255, 255, 255, 0.15);
+      --border-strong: rgba(255, 255, 255, 0.3);
+      --success: #5DCAA5;
+      --success-bg: #085041;
+      --danger: #F09595;
+      --danger-bg: #501313;
+      --white-key: #e8e6df;
+      --white-key-border: #444;
+      --black-key: #0a0a0a;
+      --staff-color: #f1efe8;
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 1.5rem 1rem;
+    min-height: 100vh;
+    line-height: 1.5;
+  }
+
+  .container {
+    max-width: 720px;
+    margin: 0 auto;
+  }
+
+  h1 {
+    font-size: 22px;
+    font-weight: 500;
+    margin: 0 0 1.5rem;
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 1.25rem;
+    font-size: 13px;
+  }
+
+  .controls label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+  }
+
+  .controls input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+    accent-color: var(--text);
+  }
+
+  .controls select {
+    font-size: 13px;
+    padding: 4px 8px;
+    background: var(--surface);
+    color: var(--text);
+    border: 0.5px solid var(--border-strong);
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  button {
+    font-size: 13px;
+    padding: 6px 12px;
+    background: transparent;
+    color: var(--text);
+    border: 0.5px solid var(--border-strong);
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.1s ease;
+  }
+
+  button:hover {
+    background: var(--surface-2);
+  }
+
+  button:active {
+    transform: scale(0.98);
+  }
+
+  #resetStats {
+    margin-left: auto;
+    font-size: 12px;
+  }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 1.25rem;
+  }
+
+  .stat {
+    background: var(--surface-2);
+    border-radius: 8px;
+    padding: 10px;
+  }
+
+  .stat-label {
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+
+  .stat-value {
+    font-size: 20px;
+    font-weight: 500;
+  }
+
+  .staff-card {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 1rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  #staffSvg {
+    width: 100%;
+    max-width: 320px;
+    height: auto;
+    color: var(--staff-color);
+  }
+
+  #feedback {
+    margin-top: 12px;
+    font-size: 14px;
+    min-height: 22px;
+    text-align: center;
+    color: var(--text-secondary);
+  }
+
+  .piano-scroll {
+    overflow-x: auto;
+    padding-bottom: 8px;
+    border-radius: 8px;
+  }
+
+  #piano {
+    position: relative;
+    height: 140px;
+    margin: 0 auto;
+  }
+
+  .pkey {
+    cursor: pointer;
+    padding: 0;
+    transition: background 0.15s ease;
+  }
+
+  .pkey.white {
+    background: var(--white-key);
+    border: 0.5px solid var(--white-key-border);
+    border-radius: 0 0 4px 4px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 6px;
+    font-size: 9px;
+    color: #999;
+  }
+
+  .pkey.black {
+    background: var(--black-key);
+    border: 0.5px solid #000;
+    border-radius: 0 0 3px 3px;
+  }
+
+  .pkey:hover.white {
+    background: #f0eee5;
+  }
+
+  .pkey:hover.black {
+    background: #444;
+  }
+
+  .hint {
+    font-size: 12px;
+    color: var(--text-tertiary);
+    text-align: center;
+    margin-top: 12px;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <h1>Piano noten flashcards</h1>
+
+  <div class="controls">
+    <label>
+      <input type="checkbox" id="useTreble" checked>
+      <span>G-sleutel</span>
+    </label>
+    <label>
+      <input type="checkbox" id="useBass" checked>
+      <span>F-sleutel</span>
+    </label>
+    <label style="margin-left: 12px;">
+      <span style="color: var(--text-secondary);">Bereik:</span>
+      <select id="rangeSelect">
+        <option value="staff">Binnen de 5 lijnen</option>
+        <option value="ledger1">+ 1 hulplijn</option>
+        <option value="ledger2">+ 2 hulplijnen</option>
+        <option value="full" selected>Alles (ver boven/onder)</option>
+      </select>
+    </label>
+    <button id="resetStats">Reset score</button>
+  </div>
+
+  <div class="stats">
+    <div class="stat">
+      <div class="stat-label">Goed</div>
+      <div class="stat-value" id="statCorrect">0</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Fout</div>
+      <div class="stat-value" id="statWrong">0</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">% goed</div>
+      <div class="stat-value" id="statPct">—</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Gem. tijd</div>
+      <div class="stat-value" id="statTime">—</div>
+    </div>
+  </div>
+
+  <div class="staff-card">
+    <svg id="staffSvg" viewBox="0 0 320 200" role="img" aria-label="Notenbalk met een noot"></svg>
+    <div id="feedback"></div>
+  </div>
+
+  <div class="piano-scroll">
+    <div id="piano"></div>
+  </div>
+
+  <p class="hint">Klik de toets die overeenkomt met de getoonde noot. Octaaf telt mee.</p>
+
+</div>
+
+<script>
+(function() {
+  const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+
+  function midiToName(midi) {
+    const n = NOTE_NAMES[midi % 12];
+    const oct = Math.floor(midi / 12) - 1;
+    return n + oct;
+  }
+
+  function isWhite(midi) {
+    const pc = midi % 12;
+    return [0, 2, 4, 5, 7, 9, 11].includes(pc);
+  }
+
+  function midiToDiatonicStep(midi) {
+    const pc = midi % 12;
+    const stepInOct = {0:0, 2:1, 4:2, 5:3, 7:4, 9:5, 11:6}[pc];
+    const oct = Math.floor(midi / 12) - 1;
+    return (oct - 4) * 7 + stepInOct;
+  }
+
+  const TREBLE_MID_STEP = 6;   // B4 = middle line of treble clef
+  const BASS_MID_STEP   = -6;  // D3 = middle line of bass clef
+
+  function getMidiRange(rangeKey, clef) {
+    if (clef === 'treble') {
+      switch(rangeKey) {
+        case 'staff':   return [64, 77];
+        case 'ledger1': return [60, 81];
+        case 'ledger2': return [57, 84];
+        case 'full':    return [48, 96];
+      }
+    } else {
+      switch(rangeKey) {
+        case 'staff':   return [43, 57];
+        case 'ledger1': return [40, 60];
+        case 'ledger2': return [36, 64];
+        case 'full':    return [24, 72];
+      }
+    }
+  }
+
+  function pickNote() {
+    const useT = document.getElementById('useTreble').checked;
+    const useB = document.getElementById('useBass').checked;
+    const rangeKey = document.getElementById('rangeSelect').value;
+    const clefs = [];
+    if (useT) clefs.push('treble');
+    if (useB) clefs.push('bass');
+    if (clefs.length === 0) return null;
+    const clef = clefs[Math.floor(Math.random() * clefs.length)];
+    const [lo, hi] = getMidiRange(rangeKey, clef);
+    const whites = [];
+    for (let m = lo; m <= hi; m++) {
+      if (isWhite(m)) whites.push(m);
+    }
+    const midi = whites[Math.floor(Math.random() * whites.length)];
+    return { midi, clef };
+  }
+
+  function renderStaff(note) {
+    const svg = document.getElementById('staffSvg');
+    svg.innerHTML = '';
+    if (!note) {
+      const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      t.setAttribute('x', 160);
+      t.setAttribute('y', 100);
+      t.setAttribute('text-anchor', 'middle');
+      t.setAttribute('font-size', '13');
+      t.setAttribute('fill', 'currentColor');
+      t.setAttribute('opacity', '0.6');
+      t.textContent = 'Kies minstens één sleutel';
+      svg.appendChild(t);
+      return;
+    }
+    const { midi, clef } = note;
+
+    const W = 320;
+    const cx = 200;
+    const lineGap = 10;
+    const midY = 100;
+
+    const linesG = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    for (let i = -2; i <= 2; i++) {
+      const y = midY + i * lineGap;
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('x1', 30);
+      line.setAttribute('x2', W - 10);
+      line.setAttribute('y1', y);
+      line.setAttribute('y2', y);
+      line.setAttribute('stroke', 'currentColor');
+      line.setAttribute('stroke-width', '1');
+      linesG.appendChild(line);
+    }
+    svg.appendChild(linesG);
+
+    const clefText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    clefText.setAttribute('x', 45);
+    clefText.setAttribute('text-anchor', 'middle');
+    clefText.setAttribute('font-family', 'serif');
+    clefText.setAttribute('fill', 'currentColor');
+    if (clef === 'treble') {
+      clefText.setAttribute('y', 128);
+      clefText.setAttribute('font-size', '72');
+      clefText.textContent = '\uD834\uDD1E';
+    } else {
+      clefText.setAttribute('y', 112);
+      clefText.setAttribute('font-size', '56');
+      clefText.textContent = '\uD834\uDD22';
+    }
+    svg.appendChild(clefText);
+
+    const step = midiToDiatonicStep(midi);
+    const midStep = (clef === 'treble') ? TREBLE_MID_STEP : BASS_MID_STEP;
+    const stepsFromMid = step - midStep;
+    const y = midY - stepsFromMid * (lineGap / 2);
+
+    const ledgerG = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    if (stepsFromMid > 4) {
+      for (let s = 6; s <= stepsFromMid; s += 2) {
+        const ly = midY - s * (lineGap / 2);
+        const ll = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        ll.setAttribute('x1', cx - 10);
+        ll.setAttribute('x2', cx + 10);
+        ll.setAttribute('y1', ly);
+        ll.setAttribute('y2', ly);
+        ll.setAttribute('stroke', 'currentColor');
+        ll.setAttribute('stroke-width', '1');
+        ledgerG.appendChild(ll);
+      }
+    } else if (stepsFromMid < -4) {
+      for (let s = -6; s >= stepsFromMid; s -= 2) {
+        const ly = midY - s * (lineGap / 2);
+        const ll = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        ll.setAttribute('x1', cx - 10);
+        ll.setAttribute('x2', cx + 10);
+        ll.setAttribute('y1', ly);
+        ll.setAttribute('y2', ly);
+        ll.setAttribute('stroke', 'currentColor');
+        ll.setAttribute('stroke-width', '1');
+        ledgerG.appendChild(ll);
+      }
+    }
+    svg.appendChild(ledgerG);
+
+    const head = document.createElementNS('http://www.w3.org/2000/svg', 'ellipse');
+    head.setAttribute('cx', cx);
+    head.setAttribute('cy', y);
+    head.setAttribute('rx', 7);
+    head.setAttribute('ry', 5);
+    head.setAttribute('fill', 'currentColor');
+    svg.appendChild(head);
+  }
+
+  const PIANO_LOW = 24;   // C1
+  const PIANO_HIGH = 96;  // C7
+  const WHITE_W = 28;
+  const WHITE_H = 140;
+  const BLACK_W = 18;
+  const BLACK_H = 88;
+
+  function buildPiano() {
+    const piano = document.getElementById('piano');
+    piano.innerHTML = '';
+
+    let whiteCount = 0;
+    for (let m = PIANO_LOW; m <= PIANO_HIGH; m++) if (isWhite(m)) whiteCount++;
+    const totalWidth = whiteCount * WHITE_W;
+    piano.style.width = totalWidth + 'px';
+
+    let x = 0;
+    const whitePositions = {};
+    for (let m = PIANO_LOW; m <= PIANO_HIGH; m++) {
+      if (isWhite(m)) {
+        const key = document.createElement('button');
+        key.className = 'pkey white';
+        key.dataset.midi = m;
+        key.style.position = 'absolute';
+        key.style.left = x + 'px';
+        key.style.top = '0';
+        key.style.width = WHITE_W + 'px';
+        key.style.height = WHITE_H + 'px';
+        key.style.zIndex = '1';
+        if (m % 12 === 0) {
+          key.textContent = midiToName(m);
+        }
+        piano.appendChild(key);
+        whitePositions[m] = x;
+        x += WHITE_W;
+      }
+    }
+
+    for (let m = PIANO_LOW; m <= PIANO_HIGH; m++) {
+      if (!isWhite(m)) {
+        const lowerWhite = m - 1;
+        if (whitePositions[lowerWhite] !== undefined) {
+          const bx = whitePositions[lowerWhite] + WHITE_W - BLACK_W / 2;
+          const key = document.createElement('button');
+          key.className = 'pkey black';
+          key.dataset.midi = m;
+          key.style.position = 'absolute';
+          key.style.left = bx + 'px';
+          key.style.top = '0';
+          key.style.width = BLACK_W + 'px';
+          key.style.height = BLACK_H + 'px';
+          key.style.zIndex = '2';
+          piano.appendChild(key);
+        }
+      }
+    }
+
+    piano.querySelectorAll('.pkey').forEach(k => {
+      k.addEventListener('click', () => handleAnswer(parseInt(k.dataset.midi, 10), k));
+    });
+  }
+
+  let current = null;
+  let questionStart = 0;
+  const stats = { correct: 0, wrong: 0, timeSum: 0, count: 0 };
+
+  function loadStats() {
+    try {
+      const s = JSON.parse(localStorage.getItem('pianoFlashStats') || 'null');
+      if (s) Object.assign(stats, s);
+    } catch(e) {}
+    updateStatsDisplay();
+  }
+
+  function saveStats() {
+    try { localStorage.setItem('pianoFlashStats', JSON.stringify(stats)); } catch(e) {}
+  }
+
+  function updateStatsDisplay() {
+    document.getElementById('statCorrect').textContent = stats.correct;
+    document.getElementById('statWrong').textContent = stats.wrong;
+    const total = stats.correct + stats.wrong;
+    document.getElementById('statPct').textContent = total > 0 ? Math.round(100 * stats.correct / total) + '%' : '—';
+    document.getElementById('statTime').textContent = stats.count > 0 ? (stats.timeSum / stats.count / 1000).toFixed(1) + 's' : '—';
+  }
+
+  function nextQuestion() {
+    current = pickNote();
+    renderStaff(current);
+    questionStart = performance.now();
+    const fb = document.getElementById('feedback');
+    fb.textContent = '';
+    fb.style.color = 'var(--text-secondary)';
+  }
+
+  function handleAnswer(midi, btn) {
+    if (!current) return;
+    const elapsed = performance.now() - questionStart;
+    const fb = document.getElementById('feedback');
+    if (midi === current.midi) {
+      stats.correct++;
+      stats.timeSum += elapsed;
+      stats.count++;
+      fb.textContent = '✓ ' + midiToName(current.midi) + '  ·  ' + (elapsed / 1000).toFixed(1) + 's';
+      fb.style.color = 'var(--success)';
+      flashKey(btn, true);
+      saveStats();
+      updateStatsDisplay();
+      setTimeout(nextQuestion, 700);
+    } else {
+      stats.wrong++;
+      fb.textContent = '✗ dat was ' + midiToName(midi) + ', het juiste antwoord is ' + midiToName(current.midi);
+      fb.style.color = 'var(--danger)';
+      flashKey(btn, false);
+      saveStats();
+      updateStatsDisplay();
+      const correctBtn = document.querySelector('.pkey[data-midi="' + current.midi + '"]');
+      if (correctBtn) flashKey(correctBtn, true);
+      setTimeout(nextQuestion, 1600);
+    }
+  }
+
+  function flashKey(btn, good) {
+    const isBlack = btn.classList.contains('black');
+    const cs = getComputedStyle(document.documentElement);
+    const originalBg = isBlack ? cs.getPropertyValue('--black-key').trim() : cs.getPropertyValue('--white-key').trim();
+    const flashBg = good ? cs.getPropertyValue('--success-bg').trim() : cs.getPropertyValue('--danger-bg').trim();
+    btn.style.background = flashBg;
+    setTimeout(() => { btn.style.background = originalBg; }, 500);
+  }
+
+  document.getElementById('useTreble').addEventListener('change', nextQuestion);
+  document.getElementById('useBass').addEventListener('change', nextQuestion);
+  document.getElementById('rangeSelect').addEventListener('change', nextQuestion);
+  document.getElementById('resetStats').addEventListener('click', () => {
+    stats.correct = 0; stats.wrong = 0; stats.timeSum = 0; stats.count = 0;
+    saveStats();
+    updateStatsDisplay();
+  });
+
+  buildPiano();
+  loadStats();
+  nextQuestion();
+})();
+</script>
+
+</body>
+</html>
