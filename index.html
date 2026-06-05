@@ -71,10 +71,22 @@
   .controls {
     display: flex;
     flex-wrap: wrap;
-    gap: 12px;
+    gap: 12px 16px;
     align-items: center;
     margin-bottom: 1.25rem;
     font-size: 13px;
+  }
+
+  .control-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .control-group + .control-group {
+    border-left: 0.5px solid var(--border);
+    padding-left: 16px;
   }
 
   .controls label {
@@ -114,13 +126,8 @@
     transition: background 0.1s ease;
   }
 
-  button:hover {
-    background: var(--surface-2);
-  }
-
-  button:active {
-    transform: scale(0.98);
-  }
+  button:hover { background: var(--surface-2); }
+  button:active { transform: scale(0.98); }
 
   #resetStats {
     margin-left: auto;
@@ -212,13 +219,8 @@
     border-radius: 0 0 3px 3px;
   }
 
-  .pkey:hover.white {
-    background: #f0eee5;
-  }
-
-  .pkey:hover.black {
-    background: #444;
-  }
+  .pkey:hover.white { background: #f0eee5; }
+  .pkey:hover.black { background: #444; }
 
   .hint {
     font-size: 12px;
@@ -235,43 +237,40 @@
   <h1>Piano noten flashcards</h1>
 
   <div class="controls">
-    <label>
-      <input type="checkbox" id="useTreble" checked>
-      <span>G-sleutel</span>
-    </label>
-    <label>
-      <input type="checkbox" id="useBass" checked>
-      <span>F-sleutel</span>
-    </label>
-    <label style="margin-left: 12px;">
-      <span style="color: var(--text-secondary);">Bereik:</span>
-      <select id="rangeSelect">
-        <option value="staff">Binnen de 5 lijnen</option>
-        <option value="ledger1">+ 1 hulplijn</option>
-        <option value="ledger2">+ 2 hulplijnen</option>
-        <option value="full" selected>Alles (ver boven/onder)</option>
-      </select>
-    </label>
+    <div class="control-group">
+      <label><input type="checkbox" id="useTreble" checked><span>G-sleutel</span></label>
+      <label><input type="checkbox" id="useBass" checked><span>F-sleutel</span></label>
+    </div>
+    <div class="control-group">
+      <label><input type="checkbox" id="useSharps"><span>Kruisen (♯)</span></label>
+      <label><input type="checkbox" id="useFlats"><span>Mollen (♭)</span></label>
+    </div>
+    <div class="control-group">
+      <label>
+        <span style="color: var(--text-secondary);">Modus:</span>
+        <select id="modeSelect">
+          <option value="mixed" selected>Gemengd</option>
+          <option value="accidentals">Alleen voortekens</option>
+        </select>
+      </label>
+      <label>
+        <span style="color: var(--text-secondary);">Bereik:</span>
+        <select id="rangeSelect">
+          <option value="staff">Binnen de 5 lijnen</option>
+          <option value="ledger1">+ 1 hulplijn</option>
+          <option value="ledger2">+ 2 hulplijnen</option>
+          <option value="full" selected>Alles</option>
+        </select>
+      </label>
+    </div>
     <button id="resetStats">Reset score</button>
   </div>
 
   <div class="stats">
-    <div class="stat">
-      <div class="stat-label">Goed</div>
-      <div class="stat-value" id="statCorrect">0</div>
-    </div>
-    <div class="stat">
-      <div class="stat-label">Fout</div>
-      <div class="stat-value" id="statWrong">0</div>
-    </div>
-    <div class="stat">
-      <div class="stat-label">% goed</div>
-      <div class="stat-value" id="statPct">—</div>
-    </div>
-    <div class="stat">
-      <div class="stat-label">Gem. tijd</div>
-      <div class="stat-value" id="statTime">—</div>
-    </div>
+    <div class="stat"><div class="stat-label">Goed</div><div class="stat-value" id="statCorrect">0</div></div>
+    <div class="stat"><div class="stat-label">Fout</div><div class="stat-value" id="statWrong">0</div></div>
+    <div class="stat"><div class="stat-label">% goed</div><div class="stat-value" id="statPct">—</div></div>
+    <div class="stat"><div class="stat-label">Gem. tijd</div><div class="stat-value" id="statTime">—</div></div>
   </div>
 
   <div class="staff-card">
@@ -289,63 +288,110 @@
 
 <script>
 (function() {
-  const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
-
-  function midiToName(midi) {
-    const n = NOTE_NAMES[midi % 12];
-    const oct = Math.floor(midi / 12) - 1;
-    return n + oct;
-  }
-
   function isWhite(midi) {
-    const pc = midi % 12;
-    return [0, 2, 4, 5, 7, 9, 11].includes(pc);
+    return [0, 2, 4, 5, 7, 9, 11].includes(midi % 12);
   }
 
-  function midiToDiatonicStep(midi) {
-    const pc = midi % 12;
-    const stepInOct = {0:0, 2:1, 4:2, 5:3, 7:4, 9:5, 11:6}[pc];
-    const oct = Math.floor(midi / 12) - 1;
-    return (oct - 4) * 7 + stepInOct;
+  function midiToOctave(midi) {
+    return Math.floor(midi / 12) - 1;
   }
 
-  const TREBLE_MID_STEP = 6;   // B4 = middle line of treble clef
-  const BASS_MID_STEP   = -6;  // D3 = middle line of bass clef
+  function letterToMidi(letter, accidental, octave) {
+    const baseMap = {C:0, D:2, E:4, F:5, G:7, A:9, B:11};
+    let pc = baseMap[letter];
+    if (accidental === '#') pc += 1;
+    if (accidental === 'b') pc -= 1;
+    return (octave + 1) * 12 + pc;
+  }
 
-  function getMidiRange(rangeKey, clef) {
+  function letterOctaveToDiatonicStep(letter, octave) {
+    const letterIdx = {C:0, D:1, E:2, F:3, G:4, A:5, B:6}[letter];
+    return (octave - 4) * 7 + letterIdx;
+  }
+
+  const TREBLE_MID_STEP = 6;
+  const BASS_MID_STEP   = -6;
+
+  function getStepRange(rangeKey, clef) {
     if (clef === 'treble') {
       switch(rangeKey) {
-        case 'staff':   return [64, 77];
-        case 'ledger1': return [60, 81];
-        case 'ledger2': return [57, 84];
-        case 'full':    return [48, 96];
+        case 'staff':   return [2, 10];
+        case 'ledger1': return [0, 12];
+        case 'ledger2': return [-2, 14];
+        case 'full':    return [-7, 21];
       }
     } else {
       switch(rangeKey) {
-        case 'staff':   return [43, 57];
-        case 'ledger1': return [40, 60];
-        case 'ledger2': return [36, 64];
-        case 'full':    return [24, 72];
+        case 'staff':   return [-10, -2];
+        case 'ledger1': return [-12, 0];
+        case 'ledger2': return [-14, 2];
+        case 'full':    return [-21, 7];
       }
     }
   }
 
-  function pickNote() {
+  function buildCandidates() {
     const useT = document.getElementById('useTreble').checked;
     const useB = document.getElementById('useBass').checked;
+    const useSharps = document.getElementById('useSharps').checked;
+    const useFlats = document.getElementById('useFlats').checked;
+    const mode = document.getElementById('modeSelect').value;
     const rangeKey = document.getElementById('rangeSelect').value;
+
     const clefs = [];
     if (useT) clefs.push('treble');
     if (useB) clefs.push('bass');
-    if (clefs.length === 0) return null;
-    const clef = clefs[Math.floor(Math.random() * clefs.length)];
-    const [lo, hi] = getMidiRange(rangeKey, clef);
-    const whites = [];
-    for (let m = lo; m <= hi; m++) {
-      if (isWhite(m)) whites.push(m);
+    if (clefs.length === 0) return [];
+
+    const SHARP_LETTERS = ['C','D','F','G','A'];
+    const FLAT_LETTERS  = ['D','E','G','A','B'];
+
+    const candidates = [];
+
+    for (const clef of clefs) {
+      const [stepLo, stepHi] = getStepRange(rangeKey, clef);
+
+      for (let oct = 0; oct <= 8; oct++) {
+        for (const letter of ['C','D','E','F','G','A','B']) {
+          const step = letterOctaveToDiatonicStep(letter, oct);
+          if (step < stepLo || step > stepHi) continue;
+
+          const naturalMidi = letterToMidi(letter, '', oct);
+
+          if (mode === 'mixed') {
+            candidates.push({ clef, letter, accidental: '', octave: oct, midi: naturalMidi });
+          }
+
+          if (useSharps && SHARP_LETTERS.includes(letter)) {
+            const midi = letterToMidi(letter, '#', oct);
+            candidates.push({ clef, letter, accidental: '#', octave: oct, midi });
+          }
+
+          if (useFlats && FLAT_LETTERS.includes(letter)) {
+            const midi = letterToMidi(letter, 'b', oct);
+            candidates.push({ clef, letter, accidental: 'b', octave: oct, midi });
+          }
+        }
+      }
     }
-    const midi = whites[Math.floor(Math.random() * whites.length)];
-    return { midi, clef };
+
+    return candidates;
+  }
+
+  function pickNote() {
+    const cands = buildCandidates();
+    if (cands.length === 0) return null;
+    return cands[Math.floor(Math.random() * cands.length)];
+  }
+
+  function noteDisplayName(n) {
+    const acc = n.accidental === '#' ? '♯' : (n.accidental === 'b' ? '♭' : '');
+    return n.letter + acc + n.octave;
+  }
+
+  function midiName(midi) {
+    const NAMES = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+    return NAMES[midi % 12] + midiToOctave(midi);
   }
 
   function renderStaff(note) {
@@ -359,11 +405,11 @@
       t.setAttribute('font-size', '13');
       t.setAttribute('fill', 'currentColor');
       t.setAttribute('opacity', '0.6');
-      t.textContent = 'Kies minstens één sleutel';
+      t.textContent = 'Geen noten beschikbaar — pas instellingen aan';
       svg.appendChild(t);
       return;
     }
-    const { midi, clef } = note;
+    const { letter, accidental, octave, clef } = note;
 
     const W = 320;
     const cx = 200;
@@ -400,7 +446,7 @@
     }
     svg.appendChild(clefText);
 
-    const step = midiToDiatonicStep(midi);
+    const step = letterOctaveToDiatonicStep(letter, octave);
     const midStep = (clef === 'treble') ? TREBLE_MID_STEP : BASS_MID_STEP;
     const stepsFromMid = step - midStep;
     const y = midY - stepsFromMid * (lineGap / 2);
@@ -433,6 +479,18 @@
     }
     svg.appendChild(ledgerG);
 
+    if (accidental) {
+      const accText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      accText.setAttribute('x', cx - 14);
+      accText.setAttribute('y', y + 5);
+      accText.setAttribute('text-anchor', 'middle');
+      accText.setAttribute('font-family', 'serif');
+      accText.setAttribute('font-size', '22');
+      accText.setAttribute('fill', 'currentColor');
+      accText.textContent = (accidental === '#') ? '\u266F' : '\u266D';
+      svg.appendChild(accText);
+    }
+
     const head = document.createElementNS('http://www.w3.org/2000/svg', 'ellipse');
     head.setAttribute('cx', cx);
     head.setAttribute('cy', y);
@@ -442,8 +500,8 @@
     svg.appendChild(head);
   }
 
-  const PIANO_LOW = 24;   // C1
-  const PIANO_HIGH = 96;  // C7
+  const PIANO_LOW = 24;
+  const PIANO_HIGH = 96;
   const WHITE_W = 28;
   const WHITE_H = 140;
   const BLACK_W = 18;
@@ -472,7 +530,7 @@
         key.style.height = WHITE_H + 'px';
         key.style.zIndex = '1';
         if (m % 12 === 0) {
-          key.textContent = midiToName(m);
+          key.textContent = 'C' + midiToOctave(m);
         }
         piano.appendChild(key);
         whitePositions[m] = x;
@@ -545,7 +603,7 @@
       stats.correct++;
       stats.timeSum += elapsed;
       stats.count++;
-      fb.textContent = '✓ ' + midiToName(current.midi) + '  ·  ' + (elapsed / 1000).toFixed(1) + 's';
+      fb.textContent = '✓ ' + noteDisplayName(current) + '  ·  ' + (elapsed / 1000).toFixed(1) + 's';
       fb.style.color = 'var(--success)';
       flashKey(btn, true);
       saveStats();
@@ -553,14 +611,14 @@
       setTimeout(nextQuestion, 700);
     } else {
       stats.wrong++;
-      fb.textContent = '✗ dat was ' + midiToName(midi) + ', het juiste antwoord is ' + midiToName(current.midi);
+      fb.textContent = '✗ je klikte ' + midiName(midi) + ', het juiste antwoord is ' + noteDisplayName(current);
       fb.style.color = 'var(--danger)';
       flashKey(btn, false);
       saveStats();
       updateStatsDisplay();
       const correctBtn = document.querySelector('.pkey[data-midi="' + current.midi + '"]');
       if (correctBtn) flashKey(correctBtn, true);
-      setTimeout(nextQuestion, 1600);
+      setTimeout(nextQuestion, 1800);
     }
   }
 
@@ -573,9 +631,9 @@
     setTimeout(() => { btn.style.background = originalBg; }, 500);
   }
 
-  document.getElementById('useTreble').addEventListener('change', nextQuestion);
-  document.getElementById('useBass').addEventListener('change', nextQuestion);
-  document.getElementById('rangeSelect').addEventListener('change', nextQuestion);
+  ['useTreble','useBass','useSharps','useFlats','modeSelect','rangeSelect'].forEach(id => {
+    document.getElementById(id).addEventListener('change', nextQuestion);
+  });
   document.getElementById('resetStats').addEventListener('click', () => {
     stats.correct = 0; stats.wrong = 0; stats.timeSum = 0; stats.count = 0;
     saveStats();
